@@ -1,0 +1,65 @@
+# Science Experiment — brain-app manifest
+#
+# Log one experiment in the 5-field schema
+# (hypothesis -> prediction -> method -> result -> critique). Two
+# modes:
+#
+#  - Log  fill the five fields. Optionally have your brain tighten
+#         the draft for falsifiability + clarity (one-shot rewrite,
+#         shown side-by-side with the original; you choose). Save
+#         writes one memory entry, tagged open / closed by whether
+#         result + critique are filled.
+#  - Ask  grounded chat over your experiment corpus. Keep notable
+#         brain answers into your memory.
+#
+# Same schema hbar.world's GATES.md uses to gate every substantive
+# event. This app makes "log an experiment" a 30-second action
+# instead of a markdown editing chore.
+#
+# Schema: registry/schema/brain/app.schema.json (in hbar.world)
+# Created: 2026-05-20
+
+dialect: brain-app/v1
+id: science-experiment
+name: Science Experiment
+version: 0.1.0
+description: Log a five-field experiment (hypothesis, prediction, method, result, critique). Ask your corpus.
+license: AGPL-3.0
+
+author:
+  name: hbar
+  url: https://hbar.systems
+  contact: hello@hbar.systems
+
+repo: https://github.com/hbar-systems/hbar-science-experiment
+
+tab:
+  label: Science
+  route: /science
+  order: 50
+
+entries:
+  ui_bundle: ./
+
+permissions:
+  - llm.invoke
+  - memory.write
+
+requires_layers:
+  - layer: episodic
+    mode: read
+  - layer: episodic
+    mode: append
+  - layer: semantic
+    mode: read
+  - layer: semantic
+    mode: append
+  - layer: procedural
+    mode: append
+
+requires_endpoints:
+  - POST /chat/rag
+  - POST /memory/append
+
+engines:
+  brainfoundry-nous: ">=0.8.4"

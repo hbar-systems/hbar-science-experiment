@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<!--
+  Science Experiment — a brain-app for BrainFoundry brains.
+  Created: 2026-05-20
+
+  Log a five-field experiment (hypothesis, prediction, method, result,
+  critique). Same schema GATES.md uses across the hbar.world constellation.
+
+  Two modes:
+   - Log  fill the five fields. Optionally have your brain tighten the
+          draft for falsifiability + clarity. Save writes one memory
+          entry, tagged open / closed by whether result + critique are
+          filled.
+   - Ask  grounded chat over your experiment corpus. Keep this saves
+          notable brain answers into your memory.
+
+  One self-contained file. No dependencies, no CDN, no build. Opened
+  standalone the app shows a "no brain attached" message and does not
+  fabricate.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Science Experiment</title>
+<style>
+  :root {
+    --ink: #ece3d0; --ink-dim: #9a8f78; --ink-faint: #5f5743;
+    --paper: #14110c; --paper-2: #1d1813; --paper-3: #241d12;
+    --gold: #c9a24b; --gold-dim: #6f5c30;
+    --line: #2c2519; --line-soft: #211a11;
+    --red-dim: #7a3f2d; --green-dim: #4d6e45;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(1100px 700px at 50% -10%, #221b12 0%, var(--paper) 60%);
+    color: var(--ink); font-family: var(--serif);
+    -webkit-font-smoothing: antialiased; line-height: 1.5; min-height: 100%;
+  }
+  #frame { width: 100%; max-width: 760px; margin: 0 auto; padding: 28px 22px 80px; }
+  header.app { text-align: center; margin-bottom: 22px; }
+  header.app .glyph { font-size: 12px; letter-spacing: 0.42em; color: var(--gold); text-transform: lowercase; }
+  header.app h1 { font-family: var(--serif); font-size: 28px; font-weight: 500; margin-top: 6px; letter-spacing: 0.01em; }
+  header.app .sub { color: var(--ink-dim); font-size: 13.5px; font-style: italic; margin-top: 6px; }
+
+  nav.modes {
+    display: flex; justify-content: center; gap: 4px;
+    margin: 18px 0 22px; border-bottom: 1px solid var(--line); padding-bottom: 1px;
+  }
+  nav.modes button {
+    background: transparent; border: 0; color: var(--ink-dim);
+    font-family: var(--serif); font-size: 14px; padding: 9px 18px; cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -1px; letter-spacing: 0.04em;
+  }
+  nav.modes button:hover { color: var(--ink); }
+  nav.modes button.active { color: var(--gold); border-bottom-color: var(--gold-dim); }
+
+  textarea, input[type="text"] {
+    width: 100%; background: var(--paper-2); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 2px;
+    font-family: var(--mono); font-size: 13px; padding: 10px 12px; outline: none;
+  }
+  textarea { resize: vertical; min-height: 70px; line-height: 1.5; }
+  textarea:focus, input:focus { border-color: var(--gold-dim); }
+  label { display: block; font-size: 12px; color: var(--ink-dim);
+    text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 6px; }
+  label .hint { text-transform: none; font-size: 11px; letter-spacing: 0;
+    color: var(--ink-faint); margin-left: 8px; font-style: italic; }
+
+  .field { margin-bottom: 16px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row .spacer { flex: 1; }
+
+  button.cta {
+    background: var(--paper-3); color: var(--ink); border: 1px solid var(--gold-dim);
+    font-family: var(--serif); font-size: 14px; padding: 9px 18px; cursor: pointer;
+    border-radius: 2px; letter-spacing: 0.04em;
+  }
+  button.cta:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+  button.cta:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.cta.small { padding: 6px 12px; font-size: 12.5px; }
+  button.cta.ghost { background: transparent; border-color: var(--line); color: var(--ink-dim); }
+  button.cta.ghost:hover:not(:disabled) { border-color: var(--ink-dim); color: var(--ink); }
+
+  .panel { background: var(--paper-2); border: 1px solid var(--line);
+    border-radius: 2px; padding: 14px 16px; margin-top: 14px; }
+  .panel.warn { border-color: var(--red-dim); }
+  .panel.tight { border-color: var(--gold-dim); }
+  .panel h3 { font-size: 14px; font-weight: 500; color: var(--gold); margin-bottom: 6px; }
+  .panel p { font-size: 13.5px; color: var(--ink-dim); }
+  .panel .acts { margin-top: 10px; display: flex; gap: 8px; }
+
+  .pulse { text-align: center; font-style: italic; color: var(--gold);
+    margin-top: 40px; letter-spacing: 0.06em; animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 0.45; } 50% { opacity: 1; } }
+  .note { text-align: center; color: var(--ink-faint); font-size: 12.5px; margin-top: 14px; }
+
+  .tighten-pair { margin-bottom: 14px; padding: 10px 12px;
+    background: var(--paper-3); border-left: 2px solid var(--gold-dim); border-radius: 2px; }
+  .tighten-pair .tplab { font-size: 11.5px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 4px; }
+  .tighten-pair .torig { color: var(--ink-faint); font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; padding: 4px 0; }
+  .tighten-pair .tnew { color: var(--ink); font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; padding: 4px 0; }
+  .tighten-pair .arrow { color: var(--gold-dim); text-align: center; font-size: 12px; padding: 2px 0; }
+
+  .status-tag {
+    display: inline-block; padding: 2px 8px; border-radius: 10px;
+    font-size: 11.5px; letter-spacing: 0.12em; text-transform: uppercase;
+    border: 1px solid var(--line);
+  }
+  .status-tag.open { color: var(--gold); border-color: var(--gold-dim); }
+  .status-tag.closed { color: var(--green-dim); border-color: var(--green-dim); }
+
+  .chat { display: flex; flex-direction: column; gap: 12px; }
+  .chat .msg { padding: 10px 12px; border: 1px solid var(--line);
+    background: var(--paper-2); border-radius: 2px; font-size: 14px; }
+  .chat .msg.you { border-color: var(--gold-dim); }
+  .chat .msg .who { font-size: 11px; color: var(--ink-faint); text-transform: uppercase;
+    letter-spacing: 0.12em; margin-bottom: 4px; }
+  .chat .msg .body { white-space: pre-wrap; color: var(--ink); }
+  .chat .msg .srcs { margin-top: 8px; font-size: 11.5px; color: var(--ink-faint); }
+  .chat-input { display: flex; gap: 8px; margin-top: 14px; align-items: flex-end; }
+  .chat-input textarea { min-height: 60px; }
+  .msg .keep-bar { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
+  .msg .keep-bar button {
+    background: transparent; border: 1px solid var(--line); color: var(--ink-dim);
+    font-family: var(--serif); font-size: 12px; padding: 4px 10px;
+    cursor: pointer; border-radius: 2px; letter-spacing: 0.04em;
+  }
+  .msg .keep-bar button:hover:not(:disabled) { color: var(--gold); border-color: var(--gold-dim); }
+  .msg .keep-bar button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .msg .keep-bar .kept { font-size: 11.5px; color: var(--gold); font-style: italic; }
+  .keep-card { margin-top: 8px; padding: 12px 14px;
+    background: var(--paper-3); border: 1px solid var(--gold-dim); border-radius: 2px; }
+  .keep-card label { margin-top: 8px; }
+  .keep-card label:first-child { margin-top: 0; }
+  .keep-card .row { margin-top: 12px; }
+
+  .mode-tag {
+    text-align: center; margin-top: 26px; font-size: 11.5px;
+    letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold-dim);
+  }
+</style>
+</head>
+<body>
+<div id="frame">
+  <header class="app">
+    <div class="glyph">&#8463; &nbsp;science experiment</div>
+    <h1>Science Experiment</h1>
+    <div class="sub">hypothesis &middot; prediction &middot; method &middot; result &middot; critique</div>
+  </header>
+
+  <nav class="modes">
+    <button data-mode="log" class="active">Log</button>
+    <button data-mode="ask">Ask</button>
+  </nav>
+
+  <div id="stage"></div>
+  <div id="modeTag" class="mode-tag"></div>
+</div>
+
+<script>
+"use strict";
+
+/* ----------------------------------------------------------------------
+   Bridge — postMessage to the host brain shell. Standalone resolves
+   every call with { ok: false, error: "standalone" } so the UI can show
+   a "no brain attached" state instead of fabricating.
+---------------------------------------------------------------------- */
+const Bridge = (() => {
+  const standalone = (window.parent === window);
+  const pending = new Map();
+  let seq = 0;
+  window.addEventListener("message", (e) => {
+    const m = e.data;
+    if (!m || m.type !== "reply" || !pending.has(m.request_id)) return;
+    pending.get(m.request_id).resolve(m);
+    pending.delete(m.request_id);
+  });
+  function call(type, payload, timeoutMs) {
+    if (standalone) return Promise.resolve({ ok: false, error: { code: "standalone" } });
+    const request_id = "sx-" + (++seq) + "-" + Date.now();
+    return new Promise((resolve) => {
+      pending.set(request_id, { resolve });
+      window.parent.postMessage({ type, payload, request_id }, "*");
+      setTimeout(() => {
+        if (pending.has(request_id)) {
+          pending.delete(request_id);
+          resolve({ ok: false, error: { code: "timeout" } });
+        }
+      }, timeoutMs || 180000);
+    });
+  }
+  return { standalone, call };
+})();
+
+/* ---------------------------------------------------------------------- */
+const stage = document.getElementById("stage");
+const modeTag = document.getElementById("modeTag");
+const modeButtons = document.querySelectorAll("nav.modes button");
+
+const LAYERS = ["episodic", "semantic", "procedural"];
+const KINDS_KEEP = ["insight", "note", "snippet", "belief-update"];
+
+const FIELDS = [
+  { key: "hypothesis", label: "Hypothesis", hint: "the claim this experiment tests", multi: true },
+  { key: "prediction", label: "Prediction", hint: "falsifiable — with a number and a deadline", multi: true },
+  { key: "method",     label: "Method",     hint: "the procedure / gates that execute the experiment", multi: true },
+  { key: "result",     label: "Result",     hint: "what actually happened — fill on completion", multi: true },
+  { key: "critique",   label: "Critique",   hint: "where the prediction was wrong, what the method missed", multi: true },
+];
+
+const state = {
+  mode: "log",
+  log: {
+    title: "",
+    hypothesis: "", prediction: "", method: "", result: "", critique: "",
+    tightened: null,
+    busy: false,
+    saved: false,
+  },
+  ask: { history: [], busy: false },
+};
+
+function show(node) { stage.innerHTML = ""; stage.appendChild(node); }
+function el(tag, cls, html) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (html != null) n.innerHTML = html;
+  return n;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+function todayIso() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function bridgeErrorMessage(code) {
+  if (code === "standalone") return "No brain is attached. Install this app into a BrainFoundry brain to use it.";
+  if (code === "timeout") return "Your brain didn't answer in time.";
+  return "Your brain returned an error (" + code + ").";
+}
+function deriveTitle(text) {
+  const first = String(text || "").trim().split(/\n/)[0] || "";
+  return first.length > 90 ? first.slice(0, 87) + "…" : first;
+}
+function logStatus() {
+  const l = state.log;
+  if (l.result.trim() && l.critique.trim()) return "closed";
+  if (l.hypothesis.trim() && l.prediction.trim() && l.method.trim()) return "open";
+  return "draft";
+}
+
+/* ----------------------------------------------------------------------
+   Mode switcher
+---------------------------------------------------------------------- */
+modeButtons.forEach((b) => {
+  b.onclick = () => {
+    state.mode = b.dataset.mode;
+    modeButtons.forEach((x) => x.classList.toggle("active", x === b));
+    render();
+  };
+});
+
+function render() {
+  if (state.mode === "log") viewLog();
+  else viewAsk();
+}
+
+/* ----------------------------------------------------------------------
+   LOG — five-field form + tighten + save.
+---------------------------------------------------------------------- */
+function viewLog() {
+  const status = logStatus();
+  modeTag.textContent = Bridge.standalone
+    ? "standalone &middot; no brain attached"
+    : "log &middot; " + status + (status === "draft" ? " &mdash; hypothesis + prediction + method to be open" : "");
+
+  const v = el("div");
+
+  if (state.log.saved) {
+    const ok = el("div", "panel tight");
+    ok.appendChild(el("h3", null, "Experiment saved"));
+    ok.appendChild(el("p", null, "One entry written to your brain. Tagged " + status + "."));
+    const acts = el("div", "acts");
+    const again = el("button", "cta", "Log another");
+    again.onclick = () => {
+      state.log = { title: "", hypothesis: "", prediction: "", method: "", result: "", critique: "", tightened: null, busy: false, saved: false };
+      render();
+    };
+    acts.appendChild(again);
+    ok.appendChild(acts);
+    v.appendChild(ok);
+    show(v);
+    return;
+  }
+
+  const titleField = el("div", "field");
+  titleField.appendChild(el("label", null, "Title <span class=hint>short, scan-friendly</span>"));
+  const ti = document.createElement("input");
+  ti.type = "text"; ti.placeholder = "e.g. brain-app-preview clones private repos cleanly with a deploy key";
+  ti.value = state.log.title;
+  ti.addEventListener("input", () => { state.log.title = ti.value; update(); });
+  titleField.appendChild(ti);
+  v.appendChild(titleField);
+
+  // five fields
+  const fieldRefs = {};
+  for (const f of FIELDS) {
+    const wrap = el("div", "field");
+    const lab = el("label", null, f.label + " <span class=hint>" + f.hint + "</span>");
+    wrap.appendChild(lab);
+    const ta = document.createElement("textarea");
+    ta.value = state.log[f.key];
+    ta.placeholder = f.label + "…";
+    ta.addEventListener("input", () => {
+      state.log[f.key] = ta.value;
+      // wipe tightened panel when the operator edits — it's stale now.
+      if (state.log.tightened) { state.log.tightened = null; render(); return; }
+      update();
+    });
+    wrap.appendChild(ta);
+    fieldRefs[f.key] = ta;
+    v.appendChild(wrap);
+  }
+
+  // tightened side panel
+  if (state.log.tightened) {
+    const t = el("div", "panel tight");
+    const head = el("div");
+    head.style.display = "flex"; head.style.alignItems = "center"; head.style.gap = "12px";
+    head.appendChild(el("h3", null, "Tightened draft"));
+    head.style.marginBottom = "10px";
+    t.appendChild(head);
+    t.appendChild(el("p", null, "Side-by-side per field. Each row shows your draft and your brain's tightened version."));
+
+    const allFields = ["title"].concat(FIELDS.map((f) => f.key));
+    const labels = { title: "Title", hypothesis: "Hypothesis", prediction: "Prediction", method: "Method", result: "Result", critique: "Critique" };
+
+    for (const k of allFields) {
+      const orig = (k === "title" ? state.log.title : state.log[k]).trim();
+      const tight = (state.log.tightened[k] || "").trim();
+      if (!orig && !tight) continue;
+      const pair = el("div", "tighten-pair");
+      pair.appendChild(el("div", "tplab", labels[k]));
+      pair.appendChild(el("div", "torig", escapeHtml(orig || "(empty)")));
+      if (tight && tight !== orig) {
+        pair.appendChild(el("div", "arrow", "&darr;"));
+        pair.appendChild(el("div", "tnew", escapeHtml(tight)));
+      } else {
+        pair.appendChild(el("div", "arrow", "(unchanged)"));
+      }
+      t.appendChild(pair);
+    }
+
+    const acts = el("div", "acts");
+    const useTight = el("button", "cta small", "Replace my draft with tightened");
+    const dismiss = el("button", "cta ghost small", "Dismiss");
+    useTight.onclick = () => {
+      const tt = state.log.tightened;
+      if (tt) {
+        if (typeof tt.title === "string") state.log.title = tt.title;
+        for (const f of FIELDS) if (typeof tt[f.key] === "string") state.log[f.key] = tt[f.key];
+      }
+      state.log.tightened = null;
+      render();
+    };
+    dismiss.onclick = () => { state.log.tightened = null; render(); };
+    acts.appendChild(useTight); acts.appendChild(dismiss);
+    t.appendChild(acts);
+    v.appendChild(t);
+  }
+
+  // action row
+  const row = el("div", "row");
+  const tag = el("span", "status-tag " + (status === "draft" ? "" : status), status);
+  row.appendChild(tag);
+  row.appendChild(el("div", "spacer"));
+  const tightBtn = el("button", "cta ghost small", "Tighten with brain");
+  const saveBtn = el("button", "cta", "Save");
+  row.appendChild(tightBtn); row.appendChild(saveBtn);
+  v.appendChild(row);
+
+  if (Bridge.standalone) {
+    const w = el("div", "panel warn");
+    w.appendChild(el("h3", null, "No brain attached"));
+    w.appendChild(el("p", null, "This app talks to a brain through the host shell. Install it into a BrainFoundry brain to use it. Standalone, nothing is proposed and nothing is saved."));
+    v.appendChild(w);
+  }
+
+  function update() {
+    const s = logStatus();
+    tag.textContent = s;
+    tag.className = "status-tag " + (s === "draft" ? "" : s);
+    saveBtn.disabled = Bridge.standalone || s === "draft";
+    const anyFilled = state.log.title.trim() || FIELDS.some((f) => state.log[f.key].trim());
+    tightBtn.disabled = Bridge.standalone || !anyFilled || state.log.busy;
+  }
+  update();
+
+  tightBtn.onclick = async () => {
+    state.log.busy = true; update();
+    tightBtn.textContent = "Tightening…";
+    const r = await tightenDraft();
+    state.log.busy = false;
+    tightBtn.textContent = "Tighten with brain";
+    if (!r.ok) {
+      const w = el("div", "panel warn");
+      w.appendChild(el("h3", null, "Tighten failed"));
+      w.appendChild(el("p", null, escapeHtml(r.message)));
+      v.appendChild(w);
+      update();
+      return;
+    }
+    state.log.tightened = r.tightened;
+    render();
+  };
+
+  saveBtn.onclick = async () => {
+    if (logStatus() === "draft") return;
+    saveBtn.disabled = true; tightBtn.disabled = true;
+    saveBtn.textContent = "Saving…";
+    const r = await saveExperiment();
+    if (r.ok) {
+      state.log.saved = true;
+      render();
+    } else {
+      saveBtn.textContent = "Save";
+      const w = el("div", "panel warn");
+      w.appendChild(el("h3", null, "Save failed"));
+      w.appendChild(el("p", null, escapeHtml(r.message)));
+      v.appendChild(w);
+      update();
+    }
+  };
+
+  show(v);
+  setTimeout(() => ti.focus(), 40);
+}
+
+/* ---- ask brain to tighten the draft ---- */
+async function tightenDraft() {
+  const system =
+    "You are this person's brain. They have drafted an experiment in the 5-field schema: hypothesis, prediction, method, result, critique. Tighten the draft for falsifiability and clarity. Keep the operator's intent and voice. Do not add new content; sharpen what is there.\n\n" +
+    "Per-field guidance:\n" +
+    "- Hypothesis: is the claim testable? If it reads as a wish or a goal, rewrite as a claim about what would be true.\n" +
+    "- Prediction: does it have a NUMBER and a DEADLINE? If missing, leave the field as-is and DO NOT invent numbers or dates &mdash; tightening is sharpening, not fabrication.\n" +
+    "- Method: replace vague verbs with concrete substeps. Keep the operator's structure (bullets, checkboxes) if present.\n" +
+    "- Result: keep nearly verbatim &mdash; only fix typos and reading flow. Never tighten an observation.\n" +
+    "- Critique: surface the belief update explicitly. What was wrong, what did the method miss?\n" +
+    "- Title: <= 90 chars, scan-friendly. If empty, derive from hypothesis. Do not invent a title that overshoots the actual claim.\n\n" +
+    "OUTPUT: strict JSON object, no prose, no preface, no code fences. Exactly:\n" +
+    "  { \"title\": string, \"hypothesis\": string, \"prediction\": string, \"method\": string, \"result\": string, \"critique\": string }\n" +
+    "Fields that were empty in input MUST be empty in output (\"\"). Do not fabricate.";
+
+  const l = state.log;
+  const userMsg = JSON.stringify({
+    title: l.title, hypothesis: l.hypothesis, prediction: l.prediction,
+    method: l.method, result: l.result, critique: l.critique,
+  }, null, 2) + "\n\nReturn the tightened JSON object now.";
+
+  const res = await Bridge.call("llm.complete", {
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: userMsg },
+    ],
+  }, 120000);
+  if (!res || !res.ok) {
+    const code = (res && res.error && res.error.code) || "unknown";
+    return { ok: false, message: bridgeErrorMessage(code) };
+  }
+  const raw = (res.result && res.result.text) || "";
+  const parsed = parseTightenedJson(raw);
+  if (!parsed.ok) {
+    return { ok: false, message: "Your brain returned something I couldn't parse as JSON. First 200 chars: " + (raw.slice(0, 200) || "(empty)") };
+  }
+  return { ok: true, tightened: parsed.obj };
+}
+
+function parseTightenedJson(raw) {
+  if (!raw) return { ok: false };
+  let s = raw.trim();
+  const fence = s.match(/^```(?:json)?\s*([\s\S]*?)\s*```\s*$/i);
+  if (fence) s = fence[1].trim();
+  const i = s.indexOf("{"), j = s.lastIndexOf("}");
+  if (i >= 0 && j > i) s = s.slice(i, j + 1);
+  try {
+    const obj = JSON.parse(s);
+    if (!obj || typeof obj !== "object") return { ok: false };
+    return { ok: true, obj };
+  } catch (e) { return { ok: false }; }
+}
+
+/* ---- write the experiment to brain memory as one entry ---- */
+async function saveExperiment() {
+  const l = state.log;
+  const status = logStatus();
+  const lines = [];
+  const title = (l.title.trim() || deriveTitle(l.hypothesis));
+  if (title) lines.push("# " + title);
+  lines.push("**Status:** " + status);
+  lines.push("");
+  for (const f of FIELDS) {
+    const v = (l[f.key] || "").trim();
+    if (!v) continue;
+    lines.push("## " + f.label);
+    lines.push(v);
+    lines.push("");
+  }
+  const content = lines.join("\n").trimEnd() + "\n";
+
+  const metadata = {
+    kind: "experiment",
+    app: "science-experiment",
+    status,
+    title,
+    logged: new Date().toISOString(),
+  };
+
+  const res = await Bridge.call("memory.write", {
+    layer: "episodic", content, source: "science-experiment", metadata,
+  }, 30000);
+  if (res && res.ok) return { ok: true };
+  const code = (res && res.error && res.error.code) || "unknown";
+  return { ok: false, message:
+    code === "timeout" ? "your brain didn't answer in time"
+    : code === "standalone" ? "no brain attached"
+    : "couldn't save (" + code + ")" };
+}
+
+/* ----------------------------------------------------------------------
+   ASK — grounded chat over the experiment corpus. Keep-this on answers.
+---------------------------------------------------------------------- */
+function viewAsk() {
+  modeTag.textContent = Bridge.standalone
+    ? "standalone &middot; no brain attached"
+    : "ask &middot; grounded in your experiment corpus";
+
+  const v = el("div");
+
+  const chat = el("div", "chat");
+  for (const m of state.ask.history) chat.appendChild(renderMsg(m));
+  if (state.ask.history.length === 0) {
+    const p = el("div", "panel");
+    p.appendChild(el("h3", null, "Ask your brain about your experiments"));
+    p.appendChild(el("p", null,
+      "Examples: " + '"' + "what experiments are still open?" + '"' + ", " + '"' + "which predictions did I miss in March?" + '"' + ", " + '"' + "what belief-updates have I logged about brain-app design?" + '"' + ". The brain answers from your saved experiments + the rest of your corpus."));
+    v.appendChild(p);
+  }
+  v.appendChild(chat);
+
+  const inputWrap = el("div", "chat-input");
+  const ta = document.createElement("textarea");
+  ta.placeholder = "Ask &mdash; cmd/ctrl + enter to send.";
+  ta.style.flex = "1";
+  inputWrap.appendChild(ta);
+  const btn = el("button", "cta", "Send");
+  btn.disabled = true;
+  inputWrap.appendChild(btn);
+  v.appendChild(inputWrap);
+
+  if (Bridge.standalone) {
+    const w = el("div", "panel warn");
+    w.appendChild(el("h3", null, "No brain attached"));
+    w.appendChild(el("p", null, "Install this app into a BrainFoundry brain to use it."));
+    v.appendChild(w);
+  }
+
+  function update() { btn.disabled = !ta.value.trim() || Bridge.standalone || state.ask.busy; }
+  ta.addEventListener("input", update);
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); btn.click(); }
+  });
+  update();
+
+  btn.onclick = async () => {
+    const q = ta.value.trim();
+    if (!q) return;
+    state.ask.history.push({ who: "you", body: q });
+    ta.value = ""; state.ask.busy = true; update();
+    chat.appendChild(renderMsg(state.ask.history[state.ask.history.length - 1]));
+
+    const thinking = { who: "brain", body: "thinking…", thinking: true };
+    state.ask.history.push(thinking);
+    const thinkingEl = renderMsg(thinking);
+    chat.appendChild(thinkingEl);
+
+    const messages = state.ask.history
+      .filter((m) => !m.thinking)
+      .map((m) => ({ role: m.who === "you" ? "user" : "assistant", content: m.body }));
+
+    const res = await Bridge.call("llm.complete", { messages }, 180000);
+    state.ask.history.pop();
+    thinkingEl.remove();
+
+    if (!res || !res.ok) {
+      const code = (res && res.error && res.error.code) || "unknown";
+      const msg = { who: "brain", body: bridgeErrorMessage(code), err: true };
+      state.ask.history.push(msg);
+      chat.appendChild(renderMsg(msg));
+    } else {
+      const r = res.result || {};
+      const msg = {
+        who: "brain",
+        body: r.text || "(empty reply)",
+        sources: Array.isArray(r.sources) ? r.sources : [],
+        model: r.model || null,
+        origin: "ask",
+      };
+      state.ask.history.push(msg);
+      chat.appendChild(renderMsg(msg));
+    }
+    state.ask.busy = false; update();
+    setTimeout(() => ta.focus(), 30);
+  };
+
+  show(v);
+  setTimeout(() => ta.focus(), 40);
+}
+
+/* ----------------------------------------------------------------------
+   renderMsg + keepCard — shared chat-message machinery with Keep-this.
+---------------------------------------------------------------------- */
+function renderMsg(m) {
+  const n = el("div", "msg " + (m.who === "you" ? "you" : ""));
+  n.appendChild(el("div", "who", m.who === "you" ? "you" : "your brain"));
+  const body = el("div", "body");
+  body.textContent = m.body;
+  if (m.err) body.style.color = "#d18066";
+  if (m.thinking) body.style.fontStyle = "italic";
+  n.appendChild(body);
+  if (m.sources && m.sources.length) {
+    const s = el("div", "srcs");
+    s.textContent = "sources: " + m.sources.map((x) =>
+      typeof x === "string" ? x : (x.document_name || x.title || "?")).join(" · ");
+    n.appendChild(s);
+  }
+  if (m.who === "brain" && !m.thinking && !m.err && m.body) {
+    const bar = el("div", "keep-bar");
+    const btn = document.createElement("button");
+    btn.textContent = "Keep this";
+    btn.disabled = Bridge.standalone;
+    const status = el("span", "kept", "");
+    bar.appendChild(btn); bar.appendChild(status);
+    n.appendChild(bar);
+    btn.onclick = () => {
+      if (n.querySelector(".keep-card")) return;
+      btn.disabled = true;
+      const card = keepCard({
+        seed_title: deriveTitle(m.body),
+        seed_content: m.body,
+        sources: m.sources || [],
+        origin: m.origin || "ask",
+      }, {
+        onClose: () => { card.remove(); btn.disabled = Bridge.standalone; },
+        onSaved: () => { status.textContent = "kept in your brain"; card.remove(); btn.remove(); },
+      });
+      n.appendChild(card);
+    };
+  }
+  return n;
+}
+
+function keepCard(seed, hooks) {
+  const card = el("div", "keep-card");
+
+  card.appendChild(el("label", null, "Layer"));
+  const layerSel = document.createElement("select");
+  for (const L of LAYERS) {
+    const o = document.createElement("option");
+    o.value = L; o.textContent = L;
+    if (L === "semantic") o.selected = true;
+    layerSel.appendChild(o);
+  }
+  layerSel.style.background = "var(--paper-2)"; layerSel.style.color = "var(--ink)";
+  layerSel.style.border = "1px solid var(--line)"; layerSel.style.padding = "5px 8px";
+  layerSel.style.fontFamily = "var(--mono)"; layerSel.style.fontSize = "12px";
+  card.appendChild(layerSel);
+
+  card.appendChild(el("label", null, "Kind"));
+  const kindSel = document.createElement("select");
+  for (const K of KINDS_KEEP) {
+    const o = document.createElement("option");
+    o.value = K; o.textContent = K;
+    if (K === "insight") o.selected = true;
+    kindSel.appendChild(o);
+  }
+  kindSel.style.background = "var(--paper-2)"; kindSel.style.color = "var(--ink)";
+  kindSel.style.border = "1px solid var(--line)"; kindSel.style.padding = "5px 8px";
+  kindSel.style.fontFamily = "var(--mono)"; kindSel.style.fontSize = "12px";
+  card.appendChild(kindSel);
+
+  card.appendChild(el("label", null, "Title"));
+  const ti = document.createElement("input");
+  ti.type = "text"; ti.value = seed.seed_title || "";
+  card.appendChild(ti);
+
+  card.appendChild(el("label", null, "Content (markdown allowed)"));
+  const co = document.createElement("textarea");
+  co.value = seed.seed_content || "";
+  co.style.minHeight = "140px";
+  card.appendChild(co);
+
+  const row = el("div", "row");
+  const status = el("div", "status muted", "");
+  status.style.flex = "1"; status.style.fontSize = "12.5px"; status.style.color = "var(--ink-faint)";
+  row.appendChild(status);
+  const cancel = el("button", "cta ghost small", "Cancel");
+  const save = el("button", "cta small", "Keep");
+  row.appendChild(cancel); row.appendChild(save);
+  card.appendChild(row);
+
+  cancel.onclick = () => hooks.onClose && hooks.onClose();
+  save.onclick = async () => {
+    save.disabled = true; cancel.disabled = true;
+    layerSel.disabled = true; kindSel.disabled = true; ti.disabled = true; co.disabled = true;
+    status.style.color = "var(--gold)"; status.textContent = "writing to your brain…";
+
+    const content = ti.value.trim()
+      ? ("# " + ti.value.trim() + "\n\n" + (co.value || ""))
+      : (co.value || "");
+    const metadata = {
+      kind: kindSel.value,
+      app: "science-experiment",
+      mode: "keep",
+      origin: seed.origin || "ask",
+      title: ti.value,
+      created: new Date().toISOString(),
+    };
+    if (Array.isArray(seed.sources) && seed.sources.length) {
+      metadata.sources = seed.sources.map((x) =>
+        typeof x === "string" ? x : (x.document_name || x.title || "?"));
+    }
+    const res = await Bridge.call("memory.write", {
+      layer: layerSel.value, content, source: "science-experiment", metadata,
+    }, 30000);
+    if (res && res.ok) {
+      hooks.onSaved && hooks.onSaved();
+    } else {
+      const code = (res && res.error && res.error.code) || "unknown";
+      status.style.color = "#d18066";
+      status.textContent =
+        code === "timeout" ? "your brain didn't answer in time"
+        : code === "standalone" ? "no brain attached"
+        : "couldn't save (" + code + ")";
+      save.disabled = false; cancel.disabled = false;
+      layerSel.disabled = false; kindSel.disabled = false; ti.disabled = false; co.disabled = false;
+    }
+  };
+  return card;
+}
+
+/* ---- boot ---- */
+render();
+</script>
+</body>
+</html>
