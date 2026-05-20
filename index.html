@@ -1,22 +1,21 @@
 <!DOCTYPE html>
 <!--
   Science Experiment — a brain-app for BrainFoundry brains.
-  Created: 2026-05-20
-
-  Log a five-field experiment (hypothesis, prediction, method, result,
-  critique). Same schema GATES.md uses across the hbar.world constellation.
+  Created: 2026-05-20. v0.2 visual identity: lifted from the
+  hbar.science site (clean white, gray-900 sans, mono-pill metadata,
+  border-only cards). "Artifact-first" not "wisdom-vitrine".
 
   Two modes:
-   - Log  fill the five fields. Optionally have your brain tighten the
-          draft for falsifiability + clarity. Save writes one memory
-          entry, tagged open / closed by whether result + critique are
-          filled.
-   - Ask  grounded chat over your experiment corpus. Keep this saves
-          notable brain answers into your memory.
+   - Log  five-field schema (hypothesis, prediction, method, result,
+          critique). Optional "Tighten" rewrites for falsifiability,
+          shown side-by-side per field. Save writes one episodic
+          memory entry tagged open / closed by completion.
+   - Ask  grounded chat over your experiment corpus. Keep-this
+          captures notable brain answers.
 
   One self-contained file. No dependencies, no CDN, no build. Opened
-  standalone the app shows a "no brain attached" message and does not
-  fabricate.
+  standalone the app shows a "no brain attached" message; no local
+  proposals are fabricated.
 -->
 <html lang="en">
 <head>
@@ -25,131 +24,424 @@
 <title>Science Experiment</title>
 <style>
   :root {
-    --ink: #ece3d0; --ink-dim: #9a8f78; --ink-faint: #5f5743;
-    --paper: #14110c; --paper-2: #1d1813; --paper-3: #241d12;
-    --gold: #c9a24b; --gold-dim: #6f5c30;
-    --line: #2c2519; --line-soft: #211a11;
-    --red-dim: #7a3f2d; --green-dim: #4d6e45;
-    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-    --mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, monospace;
+    /* Palette echoes hbar.science (Tailwind gray scale, white paper). */
+    --bg:           #fafafa;
+    --paper:        #ffffff;
+    --paper-2:      #f9fafb;   /* gray-50 */
+    --paper-3:      #f3f4f6;   /* gray-100 */
+    --paper-4:      #e5e7eb;   /* gray-200 */
+    --ink-dark:     #111827;   /* gray-900 */
+    --ink:          #1f2937;   /* gray-800 */
+    --ink-med:      #374151;   /* gray-700 */
+    --ink-dim:      #4b5563;   /* gray-600 */
+    --ink-soft:     #6b7280;   /* gray-500 */
+    --ink-faint:    #9ca3af;   /* gray-400 */
+    --ink-faintest: #d1d5db;   /* gray-300 */
+    --line:         #e5e7eb;   /* gray-200 */
+    --line-soft:    #f3f4f6;   /* gray-100 */
+    --line-strong:  #9ca3af;   /* gray-400, for focus/active */
+
+    /* Accent — correction-blue, restrained. Used only in tighten panel. */
+    --blue-bg:      #eff6ff;
+    --blue-border:  #c5d4f3;
+    --blue-text:    #1e3a8a;
+    --blue-accent:  #2c4670;
+
+    /* Status pills */
+    --amber-bg:     #fef3c7;
+    --amber-border: #fde68a;
+    --amber-text:   #92400e;
+    --green-bg:     #d1fae5;
+    --green-border: #a7f3d0;
+    --green-text:   #065f46;
+
+    /* Notice / err */
+    --notice-bg:     #fffbeb;
+    --notice-border: #fde68a;
+    --notice-text:   #78350f;
+    --err-bg:        #fef2f2;
+    --err-border:    #fecaca;
+    --err-text:      #991b1b;
+
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, 'Helvetica Neue', 'Arial', sans-serif;
+    --mono: 'Courier New', 'Courier', ui-monospace, monospace;
   }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; }
   body {
-    background: radial-gradient(1100px 700px at 50% -10%, #221b12 0%, var(--paper) 60%);
-    color: var(--ink); font-family: var(--serif);
-    -webkit-font-smoothing: antialiased; line-height: 1.5; min-height: 100%;
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--ink-dark);
+    background: var(--bg);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100%;
   }
-  #frame { width: 100%; max-width: 760px; margin: 0 auto; padding: 28px 22px 80px; }
-  header.app { text-align: center; margin-bottom: 22px; }
-  header.app .glyph { font-size: 12px; letter-spacing: 0.42em; color: var(--gold); text-transform: lowercase; }
-  header.app h1 { font-family: var(--serif); font-size: 28px; font-weight: 500; margin-top: 6px; letter-spacing: 0.01em; }
-  header.app .sub { color: var(--ink-dim); font-size: 13.5px; font-style: italic; margin-top: 6px; }
+  #frame {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 3rem 1.5rem 4rem;
+  }
 
+  header {
+    margin-bottom: 3rem;
+  }
+  header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--ink-dark);
+    letter-spacing: -0.02em;
+    margin-bottom: 0.85rem;
+  }
+  header .subtitle {
+    font-size: 1.05rem;
+    color: var(--ink-med);
+    line-height: 1.55;
+    margin-bottom: 0.85rem;
+    max-width: 56ch;
+  }
+  header .hint {
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+    line-height: 1.5;
+  }
+
+  /* Mode tabs — heavier than poker's, sans, no uppercase */
   nav.modes {
-    display: flex; justify-content: center; gap: 4px;
-    margin: 18px 0 22px; border-bottom: 1px solid var(--line); padding-bottom: 1px;
+    display: flex;
+    gap: 1.75rem;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 2.5rem;
   }
   nav.modes button {
-    background: transparent; border: 0; color: var(--ink-dim);
-    font-family: var(--serif); font-size: 14px; padding: 9px 18px; cursor: pointer;
-    border-bottom: 2px solid transparent; margin-bottom: -1px; letter-spacing: 0.04em;
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    padding: 0.5rem 0 0.75rem;
+    font-family: var(--sans);
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition: color 0.12s ease, border-color 0.12s ease;
   }
   nav.modes button:hover { color: var(--ink); }
-  nav.modes button.active { color: var(--gold); border-bottom-color: var(--gold-dim); }
-
-  textarea, input[type="text"] {
-    width: 100%; background: var(--paper-2); color: var(--ink);
-    border: 1px solid var(--line); border-radius: 2px;
-    font-family: var(--mono); font-size: 13px; padding: 10px 12px; outline: none;
+  nav.modes button.active {
+    color: var(--ink-dark);
+    border-bottom-color: var(--ink-dark);
   }
-  textarea { resize: vertical; min-height: 70px; line-height: 1.5; }
-  textarea:focus, input:focus { border-color: var(--gold-dim); }
-  label { display: block; font-size: 12px; color: var(--ink-dim);
-    text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 6px; }
-  label .hint { text-transform: none; font-size: 11px; letter-spacing: 0;
-    color: var(--ink-faint); margin-left: 8px; font-style: italic; }
 
-  .field { margin-bottom: 16px; }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  /* Section title h3 */
+  h2, h3 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink-dark);
+    margin-bottom: 0.45rem;
+  }
+
+  /* Inputs */
+  textarea, input[type="text"], input[type="date"], select {
+    width: 100%;
+    background: var(--paper);
+    color: var(--ink-dark);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-family: var(--sans);
+    font-size: 0.94rem;
+    padding: 0.55rem 0.75rem;
+    outline: none;
+    line-height: 1.55;
+    transition: border-color 0.12s ease;
+  }
+  textarea {
+    resize: vertical;
+    min-height: 110px;
+    line-height: 1.6;
+  }
+  textarea:focus, input:focus, select:focus { border-color: var(--line-strong); }
+
+  /* Field labels — numbered, lab-notebook feel */
+  label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--ink-dark);
+    margin-bottom: 0.4rem;
+    line-height: 1.4;
+  }
+  label .num {
+    font-family: var(--mono);
+    font-size: 0.78em;
+    color: var(--ink-faint);
+    margin-right: 0.55em;
+    letter-spacing: 0.02em;
+  }
+  label .hint {
+    display: block;
+    font-weight: 400;
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+    margin-top: 0.15rem;
+    font-style: normal;
+  }
+
+  .field { margin-bottom: 1.5rem; }
+  .row {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
   .row .spacer { flex: 1; }
 
+  /* Buttons — flat, gray-100 surface, no uppercase */
   button.cta {
-    background: var(--paper-3); color: var(--ink); border: 1px solid var(--gold-dim);
-    font-family: var(--serif); font-size: 14px; padding: 9px 18px; cursor: pointer;
-    border-radius: 2px; letter-spacing: 0.04em;
+    background: var(--paper-3);
+    color: var(--ink-dark);
+    border: 1px solid var(--paper-4);
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    font-weight: 500;
+    padding: 0.5rem 1.1rem;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.12s ease, border-color 0.12s ease;
   }
-  button.cta:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
-  button.cta:disabled { opacity: 0.4; cursor: not-allowed; }
-  button.cta.small { padding: 6px 12px; font-size: 12.5px; }
-  button.cta.ghost { background: transparent; border-color: var(--line); color: var(--ink-dim); }
-  button.cta.ghost:hover:not(:disabled) { border-color: var(--ink-dim); color: var(--ink); }
+  button.cta:hover:not(:disabled) {
+    background: var(--paper-4);
+    border-color: var(--ink-faint);
+  }
+  button.cta:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.cta.small { padding: 0.35rem 0.8rem; font-size: 0.8rem; }
+  button.cta.ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ink-soft);
+  }
+  button.cta.ghost:hover:not(:disabled) {
+    background: var(--paper-3);
+    border-color: var(--paper-4);
+    color: var(--ink-dark);
+  }
 
-  .panel { background: var(--paper-2); border: 1px solid var(--line);
-    border-radius: 2px; padding: 14px 16px; margin-top: 14px; }
-  .panel.warn { border-color: var(--red-dim); }
-  .panel.tight { border-color: var(--gold-dim); }
-  .panel h3 { font-size: 14px; font-weight: 500; color: var(--gold); margin-bottom: 6px; }
-  .panel p { font-size: 13.5px; color: var(--ink-dim); }
-  .panel .acts { margin-top: 10px; display: flex; gap: 8px; }
-
-  .pulse { text-align: center; font-style: italic; color: var(--gold);
-    margin-top: 40px; letter-spacing: 0.06em; animation: pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 0%,100% { opacity: 0.45; } 50% { opacity: 1; } }
-  .note { text-align: center; color: var(--ink-faint); font-size: 12.5px; margin-top: 14px; }
-
-  .tighten-pair { margin-bottom: 14px; padding: 10px 12px;
-    background: var(--paper-3); border-left: 2px solid var(--gold-dim); border-radius: 2px; }
-  .tighten-pair .tplab { font-size: 11.5px; color: var(--gold); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 4px; }
-  .tighten-pair .torig { color: var(--ink-faint); font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; padding: 4px 0; }
-  .tighten-pair .tnew { color: var(--ink); font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; padding: 4px 0; }
-  .tighten-pair .arrow { color: var(--gold-dim); text-align: center; font-size: 12px; padding: 2px 0; }
-
-  .status-tag {
-    display: inline-block; padding: 2px 8px; border-radius: 10px;
-    font-size: 11.5px; letter-spacing: 0.12em; text-transform: uppercase;
+  /* Panels */
+  .panel {
+    background: var(--paper);
     border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1rem 1.15rem;
+    margin-top: 1rem;
   }
-  .status-tag.open { color: var(--gold); border-color: var(--gold-dim); }
-  .status-tag.closed { color: var(--green-dim); border-color: var(--green-dim); }
+  .panel.tight {
+    background: var(--blue-bg);
+    border-color: var(--blue-border);
+  }
+  .panel.tight h3 { color: var(--blue-text); }
+  .panel.tight p { color: var(--blue-text); }
+  .panel.warn {
+    background: var(--err-bg);
+    border-color: var(--err-border);
+  }
+  .panel.warn h3 { color: var(--err-text); }
+  .panel.warn p { color: var(--err-text); }
+  .panel p {
+    font-size: 0.88rem;
+    color: var(--ink-dim);
+    line-height: 1.6;
+  }
+  .panel .acts { margin-top: 0.9rem; display: flex; gap: 0.55rem; }
 
-  .chat { display: flex; flex-direction: column; gap: 12px; }
-  .chat .msg { padding: 10px 12px; border: 1px solid var(--line);
-    background: var(--paper-2); border-radius: 2px; font-size: 14px; }
-  .chat .msg.you { border-color: var(--gold-dim); }
-  .chat .msg .who { font-size: 11px; color: var(--ink-faint); text-transform: uppercase;
-    letter-spacing: 0.12em; margin-bottom: 4px; }
-  .chat .msg .body { white-space: pre-wrap; color: var(--ink); }
-  .chat .msg .srcs { margin-top: 8px; font-size: 11.5px; color: var(--ink-faint); }
-  .chat-input { display: flex; gap: 8px; margin-top: 14px; align-items: flex-end; }
-  .chat-input textarea { min-height: 60px; }
-  .msg .keep-bar { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
-  .msg .keep-bar button {
-    background: transparent; border: 1px solid var(--line); color: var(--ink-dim);
-    font-family: var(--serif); font-size: 12px; padding: 4px 10px;
-    cursor: pointer; border-radius: 2px; letter-spacing: 0.04em;
+  .pulse {
+    text-align: center;
+    color: var(--ink-soft);
+    margin-top: 2.5rem;
+    font-size: 0.95rem;
+    font-style: italic;
+    letter-spacing: 0.02em;
+    animation: pulse 1.4s ease-in-out infinite;
   }
-  .msg .keep-bar button:hover:not(:disabled) { color: var(--gold); border-color: var(--gold-dim); }
-  .msg .keep-bar button:disabled { opacity: 0.45; cursor: not-allowed; }
-  .msg .keep-bar .kept { font-size: 11.5px; color: var(--gold); font-style: italic; }
-  .keep-card { margin-top: 8px; padding: 12px 14px;
-    background: var(--paper-3); border: 1px solid var(--gold-dim); border-radius: 2px; }
-  .keep-card label { margin-top: 8px; }
+  @keyframes pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+  /* Tightened side-by-side display */
+  .tighten-pair {
+    padding: 0.8rem 0;
+    border-top: 1px solid var(--blue-border);
+  }
+  .tighten-pair:first-of-type { border-top: 0; padding-top: 0.55rem; }
+  .tighten-pair .tplab {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--blue-accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 0.4rem;
+  }
+  .tighten-pair .torig {
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    color: var(--ink-soft);
+    white-space: pre-wrap;
+    padding: 0.25rem 0;
+    border-left: 2px solid var(--paper-4);
+    padding-left: 0.65rem;
+  }
+  .tighten-pair .tnew {
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    color: var(--ink-dark);
+    white-space: pre-wrap;
+    padding: 0.25rem 0;
+    border-left: 2px solid var(--blue-accent);
+    padding-left: 0.65rem;
+  }
+  .tighten-pair .arrow {
+    color: var(--blue-accent);
+    text-align: center;
+    font-size: 0.85rem;
+    padding: 0.25rem 0;
+  }
+
+  /* Status pill — mono, gray fill, matches site's artifact-card pills */
+  .status-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    background: var(--paper-3);
+    color: var(--ink-med);
+    letter-spacing: 0.04em;
+  }
+  .status-tag.open {
+    background: var(--amber-bg);
+    color: var(--amber-text);
+  }
+  .status-tag.closed {
+    background: var(--green-bg);
+    color: var(--green-text);
+  }
+
+  /* Chat — Ask uses this */
+  .chat { display: flex; flex-direction: column; gap: 0.85rem; }
+  .chat .msg {
+    padding: 0.85rem 1.05rem;
+    border: 1px solid var(--line);
+    background: var(--paper);
+    border-radius: 4px;
+    font-size: 0.94rem;
+  }
+  .chat .msg.you {
+    background: var(--paper-2);
+  }
+  .chat .msg .who {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--ink-faint);
+    letter-spacing: 0.06em;
+    margin-bottom: 0.4rem;
+  }
+  .chat .msg .body {
+    white-space: pre-wrap;
+    color: var(--ink-dark);
+    line-height: 1.65;
+  }
+  .chat .msg .srcs {
+    margin-top: 0.6rem;
+    font-size: 0.78rem;
+    color: var(--ink-faint);
+    font-family: var(--mono);
+  }
+  .chat-input {
+    display: flex;
+    gap: 0.55rem;
+    margin-top: 1.15rem;
+    align-items: flex-end;
+  }
+  .chat-input textarea { min-height: 4rem; }
+  .msg .keep-bar {
+    margin-top: 0.6rem;
+    display: flex;
+    gap: 0.55rem;
+    align-items: center;
+  }
+  .msg .keep-bar button {
+    background: transparent;
+    border: 1px solid var(--paper-4);
+    color: var(--ink-soft);
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 0.25rem 0.7rem;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: color 0.12s ease, border-color 0.12s ease;
+  }
+  .msg .keep-bar button:hover:not(:disabled) {
+    color: var(--ink-dark);
+    border-color: var(--ink-faint);
+  }
+  .msg .keep-bar button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .msg .keep-bar .kept {
+    font-size: 0.78rem;
+    color: var(--green-text);
+    font-style: italic;
+  }
+
+  .keep-card {
+    margin-top: 0.6rem;
+    padding: 0.95rem 1.05rem;
+    background: var(--notice-bg);
+    border: 1px solid var(--notice-border);
+    border-radius: 4px;
+  }
+  .keep-card label {
+    margin-top: 0.7rem;
+    color: var(--notice-text);
+  }
   .keep-card label:first-child { margin-top: 0; }
-  .keep-card .row { margin-top: 12px; }
+  .keep-card .row { margin-top: 1rem; }
+  .keep-card input, .keep-card textarea, .keep-card select {
+    background: var(--paper);
+    border-color: var(--notice-border);
+  }
+  .keep-card input:focus, .keep-card textarea:focus, .keep-card select:focus {
+    border-color: var(--notice-text);
+  }
 
   .mode-tag {
-    text-align: center; margin-top: 26px; font-size: 11.5px;
-    letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold-dim);
+    text-align: center;
+    margin-top: 2.5rem;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    color: var(--ink-faint);
+    letter-spacing: 0.04em;
+  }
+  .version-pin {
+    text-align: center;
+    margin-top: 0.5rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--ink-faint);
+    letter-spacing: 0.03em;
+  }
+
+  @media (max-width: 600px) {
+    body { font-size: 15px; }
+    #frame { padding: 2rem 1.1rem 3rem; }
+    header h1 { font-size: 1.6rem; }
+    nav.modes { gap: 1.1rem; }
   }
 </style>
 </head>
 <body>
 <div id="frame">
-  <header class="app">
-    <div class="glyph">&#8463; &nbsp;science experiment</div>
+  <header>
     <h1>Science Experiment</h1>
-    <div class="sub">hypothesis &middot; prediction &middot; method &middot; result &middot; critique</div>
+    <p class="subtitle">An artifact-first instrument for the five-field schema — hypothesis, prediction, method, result, critique — saved into your own brain.</p>
+    <p class="hint">Brain-app · part of hbar.science.</p>
   </header>
 
   <nav class="modes">
@@ -159,6 +451,7 @@
 
   <div id="stage"></div>
   <div id="modeTag" class="mode-tag"></div>
+  <div class="version-pin">science-experiment · v0.2.0</div>
 </div>
 
 <script>
@@ -205,11 +498,11 @@ const LAYERS = ["episodic", "semantic", "procedural"];
 const KINDS_KEEP = ["insight", "note", "snippet", "belief-update"];
 
 const FIELDS = [
-  { key: "hypothesis", label: "Hypothesis", hint: "the claim this experiment tests", multi: true },
-  { key: "prediction", label: "Prediction", hint: "falsifiable — with a number and a deadline", multi: true },
-  { key: "method",     label: "Method",     hint: "the procedure / gates that execute the experiment", multi: true },
-  { key: "result",     label: "Result",     hint: "what actually happened — fill on completion", multi: true },
-  { key: "critique",   label: "Critique",   hint: "where the prediction was wrong, what the method missed", multi: true },
+  { key: "hypothesis", label: "Hypothesis", hint: "the claim this experiment tests" },
+  { key: "prediction", label: "Prediction", hint: "falsifiable — with a number and a deadline" },
+  { key: "method",     label: "Method",     hint: "the procedure / gates that execute the experiment" },
+  { key: "result",     label: "Result",     hint: "what actually happened — fill on completion" },
+  { key: "critique",   label: "Critique",   hint: "where the prediction was wrong, what the method missed" },
 ];
 
 const state = {
@@ -277,8 +570,8 @@ function render() {
 function viewLog() {
   const status = logStatus();
   modeTag.textContent = Bridge.standalone
-    ? "standalone &middot; no brain attached"
-    : "log &middot; " + status + (status === "draft" ? " &mdash; hypothesis + prediction + method to be open" : "");
+    ? "standalone · no brain attached"
+    : "log · " + status + (status === "draft" ? " — hypothesis + prediction + method to be open" : "");
 
   const v = el("div");
 
@@ -300,7 +593,7 @@ function viewLog() {
   }
 
   const titleField = el("div", "field");
-  titleField.appendChild(el("label", null, "Title <span class=hint>short, scan-friendly</span>"));
+  titleField.appendChild(el("label", null, "<span class='num'>00</span>Title<span class='hint'>short, scan-friendly</span>"));
   const ti = document.createElement("input");
   ti.type = "text"; ti.placeholder = "e.g. brain-app-preview clones private repos cleanly with a deploy key";
   ti.value = state.log.title;
@@ -308,35 +601,33 @@ function viewLog() {
   titleField.appendChild(ti);
   v.appendChild(titleField);
 
-  // five fields
-  const fieldRefs = {};
-  for (const f of FIELDS) {
+  // numbered five fields
+  for (let idx = 0; idx < FIELDS.length; idx++) {
+    const f = FIELDS[idx];
+    const num = String(idx + 1).padStart(2, "0");
     const wrap = el("div", "field");
-    const lab = el("label", null, f.label + " <span class=hint>" + f.hint + "</span>");
+    const lab = el("label", null,
+      "<span class='num'>" + num + "</span>" + f.label +
+      "<span class='hint'>" + f.hint + "</span>");
     wrap.appendChild(lab);
     const ta = document.createElement("textarea");
     ta.value = state.log[f.key];
     ta.placeholder = f.label + "…";
     ta.addEventListener("input", () => {
       state.log[f.key] = ta.value;
-      // wipe tightened panel when the operator edits — it's stale now.
       if (state.log.tightened) { state.log.tightened = null; render(); return; }
       update();
     });
     wrap.appendChild(ta);
-    fieldRefs[f.key] = ta;
     v.appendChild(wrap);
   }
 
   // tightened side panel
   if (state.log.tightened) {
     const t = el("div", "panel tight");
-    const head = el("div");
-    head.style.display = "flex"; head.style.alignItems = "center"; head.style.gap = "12px";
-    head.appendChild(el("h3", null, "Tightened draft"));
-    head.style.marginBottom = "10px";
-    t.appendChild(head);
-    t.appendChild(el("p", null, "Side-by-side per field. Each row shows your draft and your brain's tightened version."));
+    t.appendChild(el("h3", null, "Tightened draft"));
+    t.appendChild(el("p", null,
+      "Side-by-side per field. Each row shows your draft (above) and your brain's tightened version (below)."));
 
     const allFields = ["title"].concat(FIELDS.map((f) => f.key));
     const labels = { title: "Title", hypothesis: "Hypothesis", prediction: "Prediction", method: "Method", result: "Result", critique: "Critique" };
@@ -349,7 +640,7 @@ function viewLog() {
       pair.appendChild(el("div", "tplab", labels[k]));
       pair.appendChild(el("div", "torig", escapeHtml(orig || "(empty)")));
       if (tight && tight !== orig) {
-        pair.appendChild(el("div", "arrow", "&darr;"));
+        pair.appendChild(el("div", "arrow", "↓"));
         pair.appendChild(el("div", "tnew", escapeHtml(tight)));
       } else {
         pair.appendChild(el("div", "arrow", "(unchanged)"));
@@ -358,7 +649,7 @@ function viewLog() {
     }
 
     const acts = el("div", "acts");
-    const useTight = el("button", "cta small", "Replace my draft with tightened");
+    const useTight = el("button", "cta small", "Replace draft with tightened");
     const dismiss = el("button", "cta ghost small", "Dismiss");
     useTight.onclick = () => {
       const tt = state.log.tightened;
@@ -442,15 +733,14 @@ function viewLog() {
   setTimeout(() => ti.focus(), 40);
 }
 
-/* ---- ask brain to tighten the draft ---- */
 async function tightenDraft() {
   const system =
     "You are this person's brain. They have drafted an experiment in the 5-field schema: hypothesis, prediction, method, result, critique. Tighten the draft for falsifiability and clarity. Keep the operator's intent and voice. Do not add new content; sharpen what is there.\n\n" +
     "Per-field guidance:\n" +
     "- Hypothesis: is the claim testable? If it reads as a wish or a goal, rewrite as a claim about what would be true.\n" +
-    "- Prediction: does it have a NUMBER and a DEADLINE? If missing, leave the field as-is and DO NOT invent numbers or dates &mdash; tightening is sharpening, not fabrication.\n" +
+    "- Prediction: does it have a NUMBER and a DEADLINE? If missing, leave the field as-is and DO NOT invent numbers or dates — tightening is sharpening, not fabrication.\n" +
     "- Method: replace vague verbs with concrete substeps. Keep the operator's structure (bullets, checkboxes) if present.\n" +
-    "- Result: keep nearly verbatim &mdash; only fix typos and reading flow. Never tighten an observation.\n" +
+    "- Result: keep nearly verbatim — only fix typos and reading flow. Never tighten an observation.\n" +
     "- Critique: surface the belief update explicitly. What was wrong, what did the method miss?\n" +
     "- Title: <= 90 chars, scan-friendly. If empty, derive from hypothesis. Do not invent a title that overshoots the actual claim.\n\n" +
     "OUTPUT: strict JSON object, no prose, no preface, no code fences. Exactly:\n" +
@@ -495,7 +785,6 @@ function parseTightenedJson(raw) {
   } catch (e) { return { ok: false }; }
 }
 
-/* ---- write the experiment to brain memory as one entry ---- */
 async function saveExperiment() {
   const l = state.log;
   const status = logStatus();
@@ -512,7 +801,6 @@ async function saveExperiment() {
     lines.push("");
   }
   const content = lines.join("\n").trimEnd() + "\n";
-
   const metadata = {
     kind: "experiment",
     app: "science-experiment",
@@ -520,7 +808,6 @@ async function saveExperiment() {
     title,
     logged: new Date().toISOString(),
   };
-
   const res = await Bridge.call("memory.write", {
     layer: "episodic", content, source: "science-experiment", metadata,
   }, 30000);
@@ -533,12 +820,12 @@ async function saveExperiment() {
 }
 
 /* ----------------------------------------------------------------------
-   ASK — grounded chat over the experiment corpus. Keep-this on answers.
+   ASK — grounded chat over the experiment corpus.
 ---------------------------------------------------------------------- */
 function viewAsk() {
   modeTag.textContent = Bridge.standalone
-    ? "standalone &middot; no brain attached"
-    : "ask &middot; grounded in your experiment corpus";
+    ? "standalone · no brain attached"
+    : "ask · grounded in your experiment corpus";
 
   const v = el("div");
 
@@ -548,14 +835,14 @@ function viewAsk() {
     const p = el("div", "panel");
     p.appendChild(el("h3", null, "Ask your brain about your experiments"));
     p.appendChild(el("p", null,
-      "Examples: " + '"' + "what experiments are still open?" + '"' + ", " + '"' + "which predictions did I miss in March?" + '"' + ", " + '"' + "what belief-updates have I logged about brain-app design?" + '"' + ". The brain answers from your saved experiments + the rest of your corpus."));
+      "Examples: \"what experiments are still open?\", \"which predictions did I miss in March?\", \"what belief-updates have I logged about brain-app design?\". The brain answers from your saved experiments plus the rest of your corpus."));
     v.appendChild(p);
   }
   v.appendChild(chat);
 
   const inputWrap = el("div", "chat-input");
   const ta = document.createElement("textarea");
-  ta.placeholder = "Ask &mdash; cmd/ctrl + enter to send.";
+  ta.placeholder = "Ask — cmd/ctrl + enter to send.";
   ta.style.flex = "1";
   inputWrap.appendChild(ta);
   const btn = el("button", "cta", "Send");
@@ -622,15 +909,12 @@ function viewAsk() {
   setTimeout(() => ta.focus(), 40);
 }
 
-/* ----------------------------------------------------------------------
-   renderMsg + keepCard — shared chat-message machinery with Keep-this.
----------------------------------------------------------------------- */
 function renderMsg(m) {
   const n = el("div", "msg " + (m.who === "you" ? "you" : ""));
   n.appendChild(el("div", "who", m.who === "you" ? "you" : "your brain"));
   const body = el("div", "body");
   body.textContent = m.body;
-  if (m.err) body.style.color = "#d18066";
+  if (m.err) body.style.color = "var(--err-text)";
   if (m.thinking) body.style.fontStyle = "italic";
   n.appendChild(body);
   if (m.sources && m.sources.length) {
@@ -676,9 +960,6 @@ function keepCard(seed, hooks) {
     if (L === "semantic") o.selected = true;
     layerSel.appendChild(o);
   }
-  layerSel.style.background = "var(--paper-2)"; layerSel.style.color = "var(--ink)";
-  layerSel.style.border = "1px solid var(--line)"; layerSel.style.padding = "5px 8px";
-  layerSel.style.fontFamily = "var(--mono)"; layerSel.style.fontSize = "12px";
   card.appendChild(layerSel);
 
   card.appendChild(el("label", null, "Kind"));
@@ -689,9 +970,6 @@ function keepCard(seed, hooks) {
     if (K === "insight") o.selected = true;
     kindSel.appendChild(o);
   }
-  kindSel.style.background = "var(--paper-2)"; kindSel.style.color = "var(--ink)";
-  kindSel.style.border = "1px solid var(--line)"; kindSel.style.padding = "5px 8px";
-  kindSel.style.fontFamily = "var(--mono)"; kindSel.style.fontSize = "12px";
   card.appendChild(kindSel);
 
   card.appendChild(el("label", null, "Title"));
@@ -702,12 +980,13 @@ function keepCard(seed, hooks) {
   card.appendChild(el("label", null, "Content (markdown allowed)"));
   const co = document.createElement("textarea");
   co.value = seed.seed_content || "";
-  co.style.minHeight = "140px";
+  co.style.minHeight = "160px";
   card.appendChild(co);
 
   const row = el("div", "row");
-  const status = el("div", "status muted", "");
-  status.style.flex = "1"; status.style.fontSize = "12.5px"; status.style.color = "var(--ink-faint)";
+  const status = el("div", "");
+  status.style.flex = "1"; status.style.fontSize = "0.82rem";
+  status.style.color = "var(--notice-text)"; status.style.fontStyle = "italic";
   row.appendChild(status);
   const cancel = el("button", "cta ghost small", "Cancel");
   const save = el("button", "cta small", "Keep");
@@ -718,7 +997,7 @@ function keepCard(seed, hooks) {
   save.onclick = async () => {
     save.disabled = true; cancel.disabled = true;
     layerSel.disabled = true; kindSel.disabled = true; ti.disabled = true; co.disabled = true;
-    status.style.color = "var(--gold)"; status.textContent = "writing to your brain…";
+    status.style.color = "var(--notice-text)"; status.textContent = "writing to your brain…";
 
     const content = ti.value.trim()
       ? ("# " + ti.value.trim() + "\n\n" + (co.value || ""))
@@ -742,7 +1021,7 @@ function keepCard(seed, hooks) {
       hooks.onSaved && hooks.onSaved();
     } else {
       const code = (res && res.error && res.error.code) || "unknown";
-      status.style.color = "#d18066";
+      status.style.color = "var(--err-text)";
       status.textContent =
         code === "timeout" ? "your brain didn't answer in time"
         : code === "standalone" ? "no brain attached"

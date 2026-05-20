@@ -22,7 +22,7 @@
 dialect: brain-app/v1
 id: science-experiment
 name: Science Experiment
-version: 0.1.0
+version: 0.2.0
 description: Log a five-field experiment (hypothesis, prediction, method, result, critique). Ask your corpus.
 license: AGPL-3.0
 
