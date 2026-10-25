@@ -22,6 +22,24 @@ schema as a lived habit instead of a markdown chore.
   choose). Save writes one memory entry, tagged `open` if you only
   filled hypothesis/prediction/method, `closed` if you also filled
   result and critique.
+- **Check** (v0.3.0, 2026-10-25) — your brain referees the entry
+  against the five-field standard and shows a checklist: hypothesis
+  is falsifiable (names what would refute it); prediction is
+  quantitative, or binary with a deadline; method is reproducible
+  (steps, inputs, seeds or data named); result is stated as measured
+  (or exactly "not run yet"); critique names at least one weakness.
+  The verdict is `ready` or the list of what is missing. Empty fields
+  are refused before the brain is asked; "not run yet" always passes
+  result; an empty field never passes, whatever the model says. The
+  rubric prompt and the parser live in `rubric.js` (tested by
+  `node test/rubric.test.js`).
+- **Publish** — enabled only when the last Check said ready and
+  nothing changed since. One `memory.write` to the episodic layer:
+  `kind: artifact-candidate`, `status: proposed`, the five fields, a
+  slug and the date, all in metadata. Nothing leaves the brain. On
+  the box, `scripts/science-harvest.py` (hbar.world) turns candidates
+  into draft folders under `repos/site/artifacts/<slug>/` for hbar's
+  approval; approval = status flipped to `published` and pushed.
 - **Ask** — grounded chat over your experiment corpus. *What's
   still open?* *Which predictions did I miss in March?* *What
   belief-updates have I logged about brain-app design?* **Keep
@@ -38,14 +56,14 @@ The app carries no intelligence of its own. It borrows the host
 brain's reasoner and memory through the brain-app `postMessage`
 bridge:
 
-- `llm.complete` — for *tighten* (Log) and grounded chat (Ask).
+- `llm.complete` — for *tighten* and *check* (Log) and grounded chat (Ask).
   Retrieval is restricted to the read-mode layers declared in
   `brain-app.yaml`. The app holds no key and picks no model.
-- `memory.write` — one call per saved experiment, and one per
-  Keep-this from an Ask answer.
+- `memory.write` — one call per saved experiment, one per published
+  candidate, and one per Keep-this from an Ask answer.
 
-Until the operator clicks Save (Log) or Keep (Ask), nothing
-touches the brain's memory.
+Until the operator clicks Save or Publish (Log) or Keep (Ask),
+nothing touches the brain's memory.
 
 Opened standalone — as a file, with no host brain — the app shows
 a "no brain attached" message rather than fabricate.
@@ -67,15 +85,16 @@ first three. *Closed* has all five.
 
 | Permission     | Why |
 |----------------|---|
-| `llm.invoke`   | tighten drafts, answer grounded questions over the experiment corpus |
-| `memory.write` | save each experiment / kept answer to its layer |
+| `llm.invoke`   | tighten drafts, check against the standard, answer grounded questions over the experiment corpus |
+| `memory.write` | save each experiment / artifact candidate / kept answer to its layer |
 
 See `brain-app.yaml` for the full manifest.
 
 ## Build
 
-None. One self-contained `index.html` — no dependencies, no CDN, no
-build step. A sovereignty claim shouldn't ship third-party script.
+None. `index.html` plus `rubric.js` (the standard as code) — no
+dependencies, no CDN, no build step. A sovereignty claim shouldn't
+ship third-party script. Test: `node test/rubric.test.js`.
 
 ## Part of hbar.science
 

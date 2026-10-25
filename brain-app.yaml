@@ -9,6 +9,11 @@
 #         shown side-by-side with the original; you choose). Save
 #         writes one memory entry, tagged open / closed by whether
 #         result + critique are filled.
+#         Check (v0.3.0, 2026-10-25) has the brain referee the entry
+#         against the five-field standard and shows a checklist;
+#         Publish, enabled only when ready, writes the entry to memory
+#         as an artifact candidate (kind artifact-candidate, status
+#         proposed) for the box harvest and hbar's approval.
 #  - Ask  grounded chat over your experiment corpus. Keep notable
 #         brain answers into your memory.
 #
@@ -22,8 +27,8 @@
 dialect: brain-app/v1
 id: science-experiment
 name: Science Experiment
-version: 0.2.0
-description: Log a five-field experiment (hypothesis, prediction, method, result, critique). Ask your corpus.
+version: 0.3.0
+description: Log a five-field experiment (hypothesis, prediction, method, result, critique). Check it against the standard, publish a ready entry as an artifact candidate. Ask your corpus.
 license: AGPL-3.0
 
 author:

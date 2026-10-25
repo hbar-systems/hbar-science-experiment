@@ -10,12 +10,18 @@
           critique). Optional "Tighten" rewrites for falsifiability,
           shown side-by-side per field. Save writes one episodic
           memory entry tagged open / closed by completion.
+          v0.3.0 (2026-10-25): "Check" asks the brain to referee the
+          entry against the five-field standard (rubric.js) and shows
+          a checklist; "Publish" (only when ready) writes the entry to
+          memory as an artifact candidate (kind artifact-candidate,
+          status proposed) for the box harvest and hbar's approval.
+          Nothing leaves the brain in this step.
    - Ask  grounded chat over your experiment corpus. Keep-this
           captures notable brain answers.
 
-  One self-contained file. No dependencies, no CDN, no build. Opened
-  standalone the app shows a "no brain attached" message; no local
-  proposals are fabricated.
+  Two files (index.html + rubric.js). No dependencies, no CDN, no
+  build. Opened standalone the app shows a "no brain attached"
+  message; no local proposals are fabricated.
 -->
 <html lang="en">
 <head>
@@ -324,6 +330,33 @@
     color: var(--green-text);
   }
 
+  .status-tag.ready {
+    background: var(--green-bg);
+    color: var(--green-text);
+  }
+  .status-tag.proposed {
+    background: var(--blue-bg);
+    color: var(--blue-text);
+  }
+
+  /* Checklist — the five-field standard, one row per criterion */
+  .checklist { list-style: none; padding: 0; margin: 0.6rem 0 0; }
+  .checklist li {
+    display: grid;
+    grid-template-columns: 1.4rem 1fr;
+    gap: 0.5rem;
+    padding: 0.45rem 0;
+    border-top: 1px solid var(--line-soft);
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+  .checklist li:first-child { border-top: 0; }
+  .checklist .mark { font-family: var(--mono); font-weight: 600; }
+  .checklist .pass .mark { color: var(--green-text); }
+  .checklist .fail .mark { color: var(--err-text); }
+  .checklist .lab { font-weight: 500; color: var(--ink); }
+  .checklist .note { color: var(--ink-dim); display: block; }
+
   /* Chat — Ask uses this */
   .chat { display: flex; flex-direction: column; gap: 0.85rem; }
   .chat .msg {
@@ -451,9 +484,10 @@
 
   <div id="stage"></div>
   <div id="modeTag" class="mode-tag"></div>
-  <div class="version-pin">science-experiment · v0.2.0</div>
+  <div class="version-pin">science-experiment · v0.3.0</div>
 </div>
 
+<script src="./rubric.js"></script>
 <script>
 "use strict";
 
@@ -513,9 +547,25 @@ const state = {
     tightened: null,
     busy: false,
     saved: false,
+    check: null,          // last Rubric.parse result, or { ok:false, error } on failure
+    checkedOn: null,      // snapshot of the fields the check judged; any edit invalidates it
+    published: false,
   },
   ask: { history: [], busy: false },
 };
+
+function emptyLog() {
+  return { title: "", hypothesis: "", prediction: "", method: "", result: "", critique: "",
+    tightened: null, busy: false, saved: false, check: null, checkedOn: null, published: false };
+}
+function fieldsSnapshot() {
+  const l = state.log;
+  return JSON.stringify({ title: l.title.trim(), hypothesis: l.hypothesis.trim(), prediction: l.prediction.trim(),
+    method: l.method.trim(), result: l.result.trim(), critique: l.critique.trim() });
+}
+function checkIsCurrent() {
+  return !!(state.log.check && state.log.check.ready && state.log.checkedOn === fieldsSnapshot());
+}
 
 function show(node) { stage.innerHTML = ""; stage.appendChild(node); }
 function el(tag, cls, html) {
@@ -575,14 +625,20 @@ function viewLog() {
 
   const v = el("div");
 
-  if (state.log.saved) {
+  if (state.log.saved || state.log.published) {
     const ok = el("div", "panel tight");
-    ok.appendChild(el("h3", null, "Experiment saved"));
-    ok.appendChild(el("p", null, "One entry written to your brain. Tagged " + status + "."));
+    if (state.log.published) {
+      ok.appendChild(el("h3", null, "Proposed as an artifact candidate"));
+      ok.appendChild(el("p", null, "One entry written to your brain: kind artifact-candidate, status proposed, slug " +
+        escapeHtml(state.log.published) + ". Nothing has left the brain. The box harvest turns it into a draft folder in the hbar.science site repo; hbar approves by flipping status to published."));
+    } else {
+      ok.appendChild(el("h3", null, "Experiment saved"));
+      ok.appendChild(el("p", null, "One entry written to your brain. Tagged " + status + "."));
+    }
     const acts = el("div", "acts");
     const again = el("button", "cta", "Log another");
     again.onclick = () => {
-      state.log = { title: "", hypothesis: "", prediction: "", method: "", result: "", critique: "", tightened: null, busy: false, saved: false };
+      state.log = emptyLog();
       render();
     };
     acts.appendChild(again);
@@ -666,14 +722,45 @@ function viewLog() {
     v.appendChild(t);
   }
 
+  // checklist panel (result of the last Check)
+  if (state.log.check) {
+    const c = state.log.check;
+    const stale = c.ready && state.log.checkedOn !== fieldsSnapshot();
+    const pnl = el("div", "panel " + (c.ok ? (c.ready ? "tight" : "") : "warn"));
+    if (!c.ok) {
+      pnl.appendChild(el("h3", null, "Check failed"));
+      pnl.appendChild(el("p", null, escapeHtml(c.message || "Your brain returned something I couldn't read as a verdict.")));
+    } else {
+      pnl.appendChild(el("h3", null, c.ready ? "Ready: meets the five-field standard" : "Not ready: " + c.missing.length + " of 5 missing"));
+      pnl.appendChild(el("p", null, c.ready
+        ? (stale ? "You edited the entry after this check. Check again before publishing." : "Publish writes it to your brain as an artifact candidate for hbar's approval.")
+        : "Fix what is listed, then Check again. The brain judged only what is written; it invents nothing."));
+      const ul = el("ul", "checklist");
+      for (const k of c.checks) {
+        const li = el("li", k.pass ? "pass" : "fail");
+        li.appendChild(el("span", "mark", k.pass ? "+" : "-"));
+        const body = el("span", null);
+        body.appendChild(el("span", "lab", escapeHtml(k.label)));
+        if (k.note) body.appendChild(el("span", "note", escapeHtml(k.note)));
+        li.appendChild(body);
+        ul.appendChild(li);
+      }
+      pnl.appendChild(ul);
+    }
+    v.appendChild(pnl);
+  }
+
   // action row
   const row = el("div", "row");
   const tag = el("span", "status-tag " + (status === "draft" ? "" : status), status);
   row.appendChild(tag);
   row.appendChild(el("div", "spacer"));
   const tightBtn = el("button", "cta ghost small", "Tighten with brain");
+  const checkBtn = el("button", "cta ghost small", "Check");
   const saveBtn = el("button", "cta", "Save");
-  row.appendChild(tightBtn); row.appendChild(saveBtn);
+  const pubBtn = el("button", "cta", "Publish");
+  pubBtn.title = "Enabled when the last Check says ready and nothing changed since";
+  row.appendChild(tightBtn); row.appendChild(checkBtn); row.appendChild(saveBtn); row.appendChild(pubBtn);
   v.appendChild(row);
 
   if (Bridge.standalone) {
@@ -687,11 +774,44 @@ function viewLog() {
     const s = logStatus();
     tag.textContent = s;
     tag.className = "status-tag " + (s === "draft" ? "" : s);
-    saveBtn.disabled = Bridge.standalone || s === "draft";
+    saveBtn.disabled = Bridge.standalone || s === "draft" || state.log.busy;
     const anyFilled = state.log.title.trim() || FIELDS.some((f) => state.log[f.key].trim());
     tightBtn.disabled = Bridge.standalone || !anyFilled || state.log.busy;
+    checkBtn.disabled = Bridge.standalone || !anyFilled || state.log.busy;
+    pubBtn.disabled = Bridge.standalone || state.log.busy || !checkIsCurrent();
+    tag.textContent = checkIsCurrent() ? "ready" : s;
+    tag.className = "status-tag " + (checkIsCurrent() ? "ready" : (s === "draft" ? "" : s));
   }
   update();
+
+  checkBtn.onclick = async () => {
+    state.log.busy = true; update();
+    checkBtn.textContent = "Checking…";
+    const r = await checkEntry();
+    state.log.busy = false;
+    state.log.check = r;
+    state.log.checkedOn = r.ready ? fieldsSnapshot() : null;
+    render();
+  };
+
+  pubBtn.onclick = async () => {
+    if (!checkIsCurrent()) return;
+    state.log.busy = true; update();
+    pubBtn.textContent = "Publishing…";
+    const r = await publishCandidate();
+    state.log.busy = false;
+    if (r.ok) {
+      state.log.published = r.slug;
+      render();
+    } else {
+      pubBtn.textContent = "Publish";
+      const w = el("div", "panel warn");
+      w.appendChild(el("h3", null, "Publish failed"));
+      w.appendChild(el("p", null, escapeHtml(r.message)));
+      v.appendChild(w);
+      update();
+    }
+  };
 
   tightBtn.onclick = async () => {
     state.log.busy = true; update();
@@ -783,6 +903,87 @@ function parseTightenedJson(raw) {
     if (!obj || typeof obj !== "object") return { ok: false };
     return { ok: true, obj };
   } catch (e) { return { ok: false }; }
+}
+
+/* ----------------------------------------------------------------------
+   CHECK — the brain referees the entry against the five-field standard.
+   Fixed rubric text, Rubric.RUBRIC_PROMPT in rubric.js; strict JSON back,
+   Rubric.parse decides ready / missing. Empty fields are refused before
+   the brain is asked. The result is shown, never stored, until Publish.
+---------------------------------------------------------------------- */
+function currentFields() {
+  const l = state.log;
+  return { hypothesis: l.hypothesis.trim(), prediction: l.prediction.trim(), method: l.method.trim(),
+    result: l.result.trim(), critique: l.critique.trim() };
+}
+
+async function checkEntry() {
+  const fields = currentFields();
+  const pre = Rubric.precheck(fields);
+  if (pre.length) {
+    const checks = Rubric.CRITERIA.map((c) => {
+      const miss = pre.find((m) => m.key === c.key);
+      return { key: c.key, label: c.label, pass: !miss, note: miss ? miss.note : (c.key === "result" || fields[c.key] ? "filled; not judged yet" : "") };
+    });
+    // Unfilled fields fail without asking the brain; filled ones are not judged until all five are there.
+    for (const k of checks) if (k.pass) { k.pass = false; k.note = "fill every field first; the brain judges the whole entry"; }
+    return { ok: true, ready: false, checks, missing: checks.filter((k) => !k.pass) };
+  }
+  const title = state.log.title.trim() || deriveTitle(fields.hypothesis);
+  const userMsg = "Title: " + title + "\n\n" + JSON.stringify(fields, null, 2) + "\n\nReturn the verdict JSON now.";
+  const res = await Bridge.call("llm.complete", {
+    messages: [
+      { role: "system", content: Rubric.RUBRIC_PROMPT },
+      { role: "user", content: userMsg },
+    ],
+  }, 120000);
+  if (!res || !res.ok) {
+    const code = (res && res.error && res.error.code) || "unknown";
+    return { ok: false, ready: false, checks: [], missing: [], message: bridgeErrorMessage(code) };
+  }
+  const raw = (res.result && res.result.text) || "";
+  const parsed = Rubric.parse(raw, fields);
+  if (!parsed.ok) {
+    parsed.message = "Your brain returned something I couldn't read as a verdict. First 200 chars: " + (raw.slice(0, 200) || "(empty)");
+  }
+  parsed.model = (res.result && res.result.model) || null;
+  parsed.checkedAt = new Date().toISOString();
+  return parsed;
+}
+
+/* ----------------------------------------------------------------------
+   PUBLISH — one memory.write: kind artifact-candidate, status proposed,
+   the five fields, a slug and the date in metadata (every chunk carries
+   them, so the box harvest reads the whole entry from any hit). Nothing
+   leaves the brain here. The box turns it into a draft artifact folder;
+   hbar flips status to published.
+---------------------------------------------------------------------- */
+async function publishCandidate() {
+  const l = state.log;
+  const fields = currentFields();
+  const title = l.title.trim() || deriveTitle(fields.hypothesis);
+  const date = todayIso();
+  const slug = Rubric.slugify(title);
+  const lines = ["# " + title, "artifact-candidate: " + slug, "**Status:** proposed (artifact candidate, " + date + ")", ""];
+  for (const f of FIELDS) { lines.push("## " + f.label); lines.push(fields[f.key]); lines.push(""); }
+  const content = lines.join("\n").trimEnd() + "\n";
+  const metadata = {
+    kind: "artifact-candidate",
+    app: "science-experiment",
+    status: "proposed",
+    title, slug, date,
+    fields,
+    check: { ready: true, checked_at: (l.check && l.check.checkedAt) || date, model: (l.check && l.check.model) || null, rubric: "five-field v0.3.0" },
+  };
+  const res = await Bridge.call("memory.write", {
+    layer: "episodic", content, source: "science-experiment", metadata,
+  }, 30000);
+  if (res && res.ok) return { ok: true, slug };
+  const code = (res && res.error && res.error.code) || "unknown";
+  return { ok: false, message:
+    code === "timeout" ? "your brain didn't answer in time"
+    : code === "standalone" ? "no brain attached"
+    : "couldn't write the candidate (" + code + ")" };
 }
 
 async function saveExperiment() {
